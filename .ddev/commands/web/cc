@@ -1,0 +1,7 @@
+#!/bin/bash
+
+## Description: Run phpcs and PHPStan
+## Usage: cc
+## Example: "ddev cc"
+
+composer phpcs && composer phpstan

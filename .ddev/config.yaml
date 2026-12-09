@@ -1,0 +1,20 @@
+name: voorraadbeheer
+type: laravel
+docroot: public
+php_version: "8.4"
+webserver_type: nginx-fpm
+xdebug_enabled: false
+database:
+    type: mysql
+    version: "8.0"
+nodejs_version: "22"
+composer_version: "2"
+use_dns_when_possible: true
+corepack_enable: false
+web_extra_daemons:
+    - name: queue
+      command: "php artisan queue:work --tries=1 --sleep=3"
+      directory: /var/www/html
+hooks:
+    post-start:
+        - exec: mysql -uroot -proot -e "CREATE DATABASE IF NOT EXISTS testing; GRANT ALL ON testing.* TO 'db'@'%';"

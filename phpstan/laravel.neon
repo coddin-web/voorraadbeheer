@@ -1,0 +1,6 @@
+includes:
+    - ../vendor/larastan/larastan/extension.neon
+
+parameters:
+    ignoreErrors:
+        - '#Dynamic call to static method Illuminate\\Database\\Eloquent\\Builder#'
