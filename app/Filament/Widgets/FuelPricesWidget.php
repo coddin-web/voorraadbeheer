@@ -20,6 +20,8 @@ class FuelPricesWidget extends StatsOverviewWidget
 {
     private const string CACHE_KEY = 'fuel-prices-widget';
 
+    protected ?string $pollingInterval = null;
+
     protected FuelPriceProviderInterface $fuelPriceProvider;
 
     public function boot(FuelPriceProviderInterface $fuelPriceProvider): void
