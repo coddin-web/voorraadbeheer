@@ -1,0 +1,20 @@
+flowchart LR
+    subgraph Verkoop
+        A["Filament-actie 'markAsSold'<br/>VehiclesTable"] --> B[MarkVehicleAsSold]
+        B --> C[VehicleSoldEvent]
+        C --> D[LogVehicleSoldListener]
+        D --> E["VehicleLogger<br/>storage/logs/vehicles.log"]
+    end
+
+    subgraph Scheduler
+        F["Scheduler 03:00<br/>routes/console.php"] --> G["vehicles:flag-stale<br/>FlagStaleVehiclesCommand"]
+        G --> H["FlagStaleVehiclesJob<br/>queue: database"]
+        H --> I[Vehicle.stale_since]
+        H --> E
+    end
+
+    subgraph Dashboard
+        J[FuelPricesWidget] --> K[FuelPriceProviderInterface]
+        K -->|"FUELWATCH_DRIVER=static"| L[StaticFuelPriceProvider]
+        K -->|"FUELWATCH_DRIVER=http"| M["FuelWatchClient<br/>HTTP"]
+    end
