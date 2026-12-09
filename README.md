@@ -1,6 +1,6 @@
 # Voorraadbeheer
 
-Beheer van de autovoorraad van drie vestigingen, gebouwd met Laravel 13 en Filament 5.
+Beheer van de autovoorraad van drie vestigingen, gebouwd met Laravel 13 en Filament 5. Voor assesment van kandidaten.
 
 ## Vereisten
 
