@@ -5,17 +5,22 @@ declare(strict_types=1);
 namespace App\Services\Autorola;
 
 use App\Data\AutorolaSessionData;
+use App\Data\PurchasedLotData;
 use App\Services\Autorola\Exceptions\AutorolaException;
 use App\Services\Loggers\AutorolaLogger;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\LazyCollection;
 
 /**
- * Logs in to Autorola the way the Autorola web app does: it fetches an anonymous token first and
- * then posts the credentials with it. Every request goes through the write guard and the
- * throttle, so the integration only reads and never sends more than one request per interval.
+ * Talks to Autorola the way the Autorola web app does: it logs in with an anonymous token first,
+ * and then reads the purchases with the tokens the web app asks for. Every request goes through
+ * the write guard and the throttle, so the integration only reads and never sends more than one
+ * request per interval. Requests only go to the configured hosts; URLs in a response are never
+ * followed.
  */
 final class AutorolaClient
 {
@@ -23,7 +28,19 @@ final class AutorolaClient
 
     private const string LOGIN_PATH = 'rest/users/login';
 
+    private const string TRADE_SERVICE_TOKEN_PATH = 'rest/tradeservice/jwt';
+
+    private const string PURCHASES_PATH = 'api/v1/trades/purchases';
+
+    private const string PURCHASE_DETAILS_PATH = 'api/v1/trades/purchases/auction/%d';
+
+    private const string VEHICLE_DESCRIPTION_TOKEN_PATH = 'api/v1/trades/jwt/vehicledescription/purchases/%d';
+
+    private const string VEHICLE_PRESENTATION_PATH = 'api/v1/vehiclepresentations/%s/%s';
+
     private const string APP_HOST_HEADER = 'X-Autorola-App-Host';
+
+    private const int PAGE_SIZE = 50;
 
     public function __construct(
         private readonly AutorolaWriteGuard $writeGuard,
@@ -49,6 +66,7 @@ final class AutorolaClient
         $anonymousToken = $this->anonymousToken();
         $response = $this->send(
             'POST',
+            $this->apiUrl(),
             self::LOGIN_PATH,
             $anonymousToken,
             [
@@ -85,13 +103,118 @@ final class AutorolaClient
      */
     private function anonymousToken(): string
     {
-        $response = $this->send('GET', self::ANONYMOUS_TOKEN_PATH);
+        return $this->token($this->send('GET', $this->apiUrl(), self::ANONYMOUS_TOKEN_PATH));
+    }
 
-        if ($response->status() !== 200) {
-            throw AutorolaException::fromStatus($response->status(), $this->errorCode($response));
+    /**
+     * Reads the purchases traded between both dates, newest first, the way the purchases page
+     * lists them. The collection is lazy: a purchase's details are only requested when the
+     * collection reaches it, so taking one purchase sends the requests for one vehicle only.
+     *
+     * @return LazyCollection<int, PurchasedLotData>
+     */
+    public function purchases(AutorolaSessionData $session, CarbonImmutable $from, CarbonImmutable $to): LazyCollection
+    {
+        return LazyCollection::make(function () use ($session, $from, $to): \Generator {
+            $tradeToken = $this->token($this->send('GET', $this->apiUrl(), self::TRADE_SERVICE_TOKEN_PATH, $session->token));
+            $offset = 0;
+
+            do {
+                $page = $this->purchasesPage($tradeToken, $from, $to, $offset);
+
+                foreach ($page['trades'] as $trade) {
+                    yield $this->purchasedLot($tradeToken, $trade);
+                }
+
+                $offset += self::PAGE_SIZE;
+            } while ($page['trades'] !== [] && $offset < $page['count']);
+        });
+    }
+
+    /**
+     * @return array{count: int, trades: list<array<mixed>>}
+     *
+     * @throws AutorolaException
+     */
+    private function purchasesPage(string $tradeToken, CarbonImmutable $from, CarbonImmutable $to, int $offset): array
+    {
+        $body = $this->jsonBody($this->send(
+            'GET',
+            $this->tradeServiceUrl(),
+            self::PURCHASES_PATH,
+            $tradeToken,
+            [
+                'query' => [
+                    'locale' => $this->locale(),
+                    'trade_date-from' => $from->format('Y-m-d'),
+                    'trade_date-to' => $to->format('Y-m-d'),
+                    'sort-direction' => 'desc',
+                    'sort-option' => 'trade_date',
+                    'offset' => $offset,
+                    'limit' => self::PAGE_SIZE,
+                ],
+            ],
+        ));
+
+        $count = \array_key_exists('count', $body) ? $body['count'] : null;
+        $trades = \array_key_exists('trades', $body) ? $body['trades'] : null;
+
+        if (!\is_int($count) || !\is_array($trades) || !\array_is_list($trades)) {
+            throw AutorolaException::malformedResponse();
         }
 
-        $token = $response->json('jwt');
+        $validTrades = \array_values(\array_filter($trades, \is_array(...)));
+
+        if (\count($validTrades) !== \count($trades)) {
+            throw AutorolaException::malformedResponse();
+        }
+
+        return [
+            'count' => $count,
+            'trades' => $validTrades,
+        ];
+    }
+
+    /**
+     * Requests what the web app requests when a purchase is opened: the trade details for the
+     * price, and the vehicle presentation with its own token. Invoices, documents and contact
+     * details in the trade details are ignored.
+     *
+     * @param array<mixed> $trade
+     *
+     * @throws AutorolaException
+     */
+    private function purchasedLot(string $tradeToken, array $trade): PurchasedLotData
+    {
+        $enrollId = \array_key_exists('enrollId', $trade) ? $trade['enrollId'] : null;
+        $guid = \array_key_exists('guid', $trade) ? $trade['guid'] : null;
+
+        if (!\is_int($enrollId) || $enrollId <= 0 || !\is_string($guid) || \preg_match('/^[A-Za-z0-9\-]{1,64}$/', $guid) !== 1) {
+            throw AutorolaException::malformedResponse();
+        }
+
+        $localeQuery = ['query' => ['locale' => $this->locale()]];
+        $details = $this->jsonBody($this->send('GET', $this->tradeServiceUrl(), \sprintf(self::PURCHASE_DETAILS_PATH, $enrollId), $tradeToken, $localeQuery));
+        $vehicleToken = $this->token($this->send('GET', $this->tradeServiceUrl(), \sprintf(self::VEHICLE_DESCRIPTION_TOKEN_PATH, $enrollId), $tradeToken, $localeQuery));
+        $presentation = $this->jsonBody($this->send(
+            'GET',
+            $this->vehicleDescriptionUrl(),
+            \sprintf(self::VEHICLE_PRESENTATION_PATH, $guid, $this->locale()),
+            $vehicleToken,
+        ));
+
+        return PurchasedLotData::fromAutorolaResponse($trade, $details, $presentation);
+    }
+
+    /**
+     * Every Autorola token endpoint answers with the token in a "jwt" key.
+     *
+     * @throws AutorolaException
+     */
+    private function token(Response $response): string
+    {
+        $body = $this->jsonBody($response);
+        $token = \array_key_exists('jwt', $body) ? $body['jwt'] : null;
 
         if (!\is_string($token) || $token === '') {
             throw AutorolaException::malformedResponse();
@@ -101,18 +224,38 @@ final class AutorolaClient
     }
 
     /**
+     * @return array<mixed>
+     *
+     * @throws AutorolaException
+     */
+    private function jsonBody(Response $response): array
+    {
+        if ($response->status() !== 200) {
+            throw AutorolaException::fromStatus($response->status(), $this->errorCode($response));
+        }
+
+        $body = $response->json();
+
+        if (!\is_array($body)) {
+            throw AutorolaException::malformedResponse();
+        }
+
+        return $body;
+    }
+
+    /**
      * Only the method, path and status are logged; bodies hold credentials and tokens.
      *
      * @param array<string, mixed> $options
      *
      * @throws AutorolaException
      */
-    private function send(string $method, string $path, ?string $bearerToken = null, array $options = []): Response
+    private function send(string $method, string $baseUrl, string $path, ?string $bearerToken = null, array $options = []): Response
     {
         $this->writeGuard->assertAllowed($method, $path);
         $this->throttle->wait();
 
-        $request = Http::baseUrl(Config::string('services.autorola.api_url'))
+        $request = Http::baseUrl($baseUrl)
             ->timeout(Config::integer('services.autorola.timeout'))
             ->acceptJson()
             ->withUserAgent(Config::string('services.autorola.user_agent'))
@@ -133,6 +276,26 @@ final class AutorolaClient
         AutorolaLogger::info(\sprintf('%s %s answered HTTP %d.', $method, $path, $response->status()));
 
         return $response;
+    }
+
+    private function apiUrl(): string
+    {
+        return Config::string('services.autorola.api_url');
+    }
+
+    private function tradeServiceUrl(): string
+    {
+        return Config::string('services.autorola.trade_service_url');
+    }
+
+    private function vehicleDescriptionUrl(): string
+    {
+        return Config::string('services.autorola.vehicle_description_url');
+    }
+
+    private function locale(): string
+    {
+        return Config::string('services.autorola.locale');
     }
 
     /**

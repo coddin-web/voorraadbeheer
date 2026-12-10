@@ -18,3 +18,14 @@ flowchart LR
         K -->|"FUELWATCH_DRIVER=static"| L[StaticFuelPriceProvider]
         K -->|"FUELWATCH_DRIVER=http"| M["FuelWatchClient<br/>HTTP"]
     end
+
+    subgraph Import["Import (handmatig)"]
+        N["autorola:import-purchases<br/>ImportAutorolaPurchasesCommand"] --> O["AutorolaClient<br/>login, tradeservice, vehicledescription<br/>alleen GET na login, ≥ 2 s tussen verzoeken"]
+        O --> P["AutorolaLogger<br/>storage/logs/autorola.log"]
+        O -->|PurchasedLotData| Q[SavePurchasedLot]
+        Q --> V["NormalizeMake<br/>VW → Volkswagen"]
+        Q --> R[ExchangeRateProviderInterface]
+        R --> S["FreeCurrencyClient<br/>HTTP, dagkoers van de tradedatum"]
+        Q -->|"updateOrCreate op platform + external_id"| T[Lot]
+        Q -->|"geen koers"| U["LotLogger<br/>storage/logs/lots.log"]
+    end

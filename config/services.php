@@ -19,12 +19,25 @@ return [
     ],
 
     /*
+    | Historical exchange rates per day, used to convert purchases in another currency to euros.
+    | The key is sent in the apikey header, so it never shows up in a URL or an access log.
+    */
+    'freecurrency' => [
+        'base_url' => env('FREECURRENCY_BASE_URL', 'https://api.freecurrencyapi.com/v1'),
+        'api_key' => env('FREECURRENCY_API_KEY', ''),
+        'timeout' => (int) env('FREECURRENCY_TIMEOUT', 10),
+    ],
+
+    /*
     | Autorola has no public API. The integration talks to the API behind the Autorola web app,
     | at most one request per two seconds, and it sends the header the web app sends to say which
     | Autorola site it belongs to.
     */
     'autorola' => [
         'api_url' => env('AUTOROLA_API_URL', 'https://mobilebidding.mp.autorolaapis.com'),
+        'trade_service_url' => env('AUTOROLA_TRADE_SERVICE_URL', 'https://tradeservice.autorola.com'),
+        'vehicle_description_url' => env('AUTOROLA_VEHICLE_DESCRIPTION_URL', 'https://vehicledescription.autorola.com'),
+        'locale' => env('AUTOROLA_LOCALE', 'en_GB_d3'),
         'app_host' => env('AUTOROLA_APP_HOST', 'www.autorola.nl'),
         'username' => env('AUTOROLA_USERNAME', ''),
         'password' => env('AUTOROLA_PASSWORD', ''),

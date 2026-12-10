@@ -48,5 +48,10 @@
         <env name="AUTOROLA_API_URL" value="https://autorola-api.test"/>
         <env name="AUTOROLA_USERNAME" value="test-user"/>
         <env name="AUTOROLA_PASSWORD" value="test-password"/>
+        <env name="AUTOROLA_TRADE_SERVICE_URL" value="https://autorola-trades.test"/>
+        <env name="AUTOROLA_VEHICLE_DESCRIPTION_URL" value="https://autorola-vehicles.test"/>
+        <!-- A fake exchange rate host and a dummy key, so no test can use the real quota. -->
+        <env name="FREECURRENCY_BASE_URL" value="https://freecurrency.test/v1"/>
+        <env name="FREECURRENCY_API_KEY" value="test-api-key"/>
     </php>
 </phpunit>

@@ -1,0 +1,43 @@
+{
+    "count": 2,
+    "trades": [
+        {
+            "carHeading": "VW Golf",
+            "carSubHeading": "1.5 TSI 150 DSG Life, Petrol, Auto",
+            "carPresentationYear": "03/2021",
+            "formattedMileage": "38,003 km",
+            "countryCode": "NL",
+            "imageURL": "https://images.example.test/1000001.jpg",
+            "auctionRulesContext": "INTERNATIONAL",
+            "saleStrategyPdfAvailable": false,
+            "enrollId": 1000001,
+            "carId": 2000001,
+            "guid": "00000000-0000-4000-8000-000000000001",
+            "auctionId": 3000001,
+            "date": {
+                "short": "July 25 2024",
+                "long": "July 25 2024 - 10:15 CEST"
+            },
+            "tradeUrl": "https://tradeservice.example.test/api/v1/trades/purchases/auction/1000001"
+        },
+        {
+            "carHeading": "Skoda Octavia",
+            "carSubHeading": "2.0 TDI 150 DSG Style, Diesel, Auto",
+            "carPresentationYear": "09/2020",
+            "formattedMileage": "61,250 km",
+            "countryCode": "DK",
+            "imageURL": "https://images.example.test/1000002.jpg",
+            "auctionRulesContext": "INTERNATIONAL",
+            "saleStrategyPdfAvailable": false,
+            "enrollId": 1000002,
+            "carId": 2000002,
+            "guid": "00000000-0000-4000-8000-000000000002",
+            "auctionId": 3000002,
+            "date": {
+                "short": "July 25 2024",
+                "long": "July 25 2024 - 09:40 CEST"
+            },
+            "tradeUrl": "https://tradeservice.example.test/api/v1/trades/purchases/auction/1000002"
+        }
+    ]
+}

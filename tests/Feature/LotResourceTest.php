@@ -62,6 +62,25 @@ final class LotResourceTest extends TestCase
             ->assertSee('25.446');
     }
 
+    public function test_the_view_page_shows_the_original_price_and_the_exchange_rate(): void
+    {
+        $lot = Lot::factory()->create([
+            'purchase_price_cents' => 2_539_363,
+            'original_purchase_price_cents' => 18_950_000,
+            'original_currency' => 'DKK',
+            'exchange_rate' => '7.46250000',
+            'exchange_rate_date' => '2024-07-25',
+        ]);
+
+        $this->get(LotResource::getUrl('view', ['record' => $lot]))
+            ->assertOk()
+            ->assertSee('Originele inkoopprijs')
+            ->assertSee('189.500')
+            ->assertSee('Wisselkoers')
+            ->assertSee('7,4625')
+            ->assertSee('Koersdatum');
+    }
+
     public function test_lots_cannot_be_created_or_edited(): void
     {
         self::assertFalse(LotResource::hasPage('create'));

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Filament\Resources\Lots\Schemas;
 
+use App\Models\Lot;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
@@ -41,6 +42,20 @@ class LotInfolist
                         TextEntry::make('purchase_price_cents')
                             ->label(__('Purchase price'))
                             ->money('EUR', divideBy: 100)
+                            ->placeholder('-'),
+                        TextEntry::make('original_purchase_price_cents')
+                            ->label(__('Original purchase price'))
+                            ->money(fn (Lot $record): string => ($record->original_currency ?? 'EUR'), divideBy: 100)
+                            ->placeholder('-'),
+                        TextEntry::make('exchange_rate')
+                            ->label(__('Exchange rate'))
+                            ->numeric(maxDecimalPlaces: 8)
+                            ->prefix('1 EUR = ')
+                            ->suffix(fn (Lot $record): string => ' ' . $record->original_currency)
+                            ->placeholder('-'),
+                        TextEntry::make('exchange_rate_date')
+                            ->label(__('Exchange rate date'))
+                            ->date()
                             ->placeholder('-'),
                         TextEntry::make('closes_at')
                             ->label(__('Closes at'))

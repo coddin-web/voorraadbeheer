@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace App\Providers;
 
+use App\Interfaces\ExchangeRateProviderInterface;
 use App\Interfaces\FuelPriceProviderInterface;
 use App\Services\Autorola\AutorolaRequestThrottle;
+use App\Services\FreeCurrency\FreeCurrencyClient;
 use App\Services\FuelPrices\FuelWatchClient;
 use App\Services\FuelPrices\StaticFuelPriceProvider;
 use Carbon\CarbonImmutable;
@@ -28,6 +30,9 @@ final class AppServiceProvider extends ServiceProvider
 
         // One throttle per process, so every Autorola request in a run shares the same interval.
         $this->app->singleton(AutorolaRequestThrottle::class);
+
+        // Scoped, so the rates the client keeps in memory are shared by everything in one run.
+        $this->app->scoped(ExchangeRateProviderInterface::class, FreeCurrencyClient::class);
     }
 
     public function boot(): void
