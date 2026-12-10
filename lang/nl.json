@@ -17,6 +17,8 @@
     "Hybrid": "Hybride",
     "In stock": "Op voorraad",
     "Listed at": "Op voorraad sinds",
+    "Logged in to Autorola as user :user. The session is valid until :expires_at.": "Ingelogd op Autorola als gebruiker :user. De sessie is geldig tot :expires_at.",
+    "Logging in to Autorola failed: :reason": "Inloggen op Autorola is mislukt: :reason",
     "Lot": "Kavel",
     "Lots": "Kavels",
     "Make": "Merk",

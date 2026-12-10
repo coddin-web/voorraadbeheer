@@ -44,5 +44,9 @@
         <env name="QUEUE_CONNECTION" value="sync"/>
         <env name="SESSION_DRIVER" value="array"/>
         <env name="FUELWATCH_DRIVER" value="static"/>
+        <!-- A fake Autorola host and dummy credentials, so no test can reach the real platform. -->
+        <env name="AUTOROLA_API_URL" value="https://autorola-api.test"/>
+        <env name="AUTOROLA_USERNAME" value="test-user"/>
+        <env name="AUTOROLA_PASSWORD" value="test-password"/>
     </php>
 </phpunit>

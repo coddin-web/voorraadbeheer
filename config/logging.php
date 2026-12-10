@@ -66,6 +66,14 @@ return [
             'replace_placeholders' => true,
         ],
 
+        'autorola' => [
+            'driver' => 'daily',
+            'path' => storage_path('logs/autorola.log'),
+            'level' => env('LOG_LEVEL', 'debug'),
+            'days' => 14,
+            'replace_placeholders' => true,
+        ],
+
         'single' => [
             'driver' => 'single',
             'path' => storage_path('logs/laravel.log'),
