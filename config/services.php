@@ -40,6 +40,7 @@ return [
         'locale' => env('AUTOROLA_LOCALE', 'en_GB_d3'),
         'history_start' => env('AUTOROLA_HISTORY_START', '2024-07-25'),
         'import_delay_minutes' => (int) env('AUTOROLA_IMPORT_DELAY_MINUTES', 1),
+        'import_delay_max_minutes' => (int) env('AUTOROLA_IMPORT_DELAY_MAX_MINUTES', 3),
         'app_host' => env('AUTOROLA_APP_HOST', 'www.autorola.nl'),
         'username' => env('AUTOROLA_USERNAME', ''),
         'password' => env('AUTOROLA_PASSWORD', ''),

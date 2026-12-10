@@ -55,11 +55,12 @@ final class ImportAutorolaPurchasesCommand extends Command
         SyncAutorolaPurchasesJob::dispatch($from->format('Y-m-d'), $to->format('Y-m-d'), $limit);
 
         $this->info(__(
-            'The import of the Autorola purchases traded from :from to :to has been queued. Each purchase is imported :minutes minute(s) after the previous one.',
+            'The import of the Autorola purchases traded from :from to :to has been queued. Each purchase is imported :min to :max minutes after the previous one.',
             [
                 'from' => $from->format('Y-m-d'),
                 'to' => $to->format('Y-m-d'),
-                'minutes' => (string) Config::integer('services.autorola.import_delay_minutes'),
+                'min' => (string) Config::integer('services.autorola.import_delay_minutes'),
+                'max' => (string) Config::integer('services.autorola.import_delay_max_minutes'),
             ],
         ));
 

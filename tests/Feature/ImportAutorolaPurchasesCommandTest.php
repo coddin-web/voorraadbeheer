@@ -29,7 +29,8 @@ final class ImportAutorolaPurchasesCommandTest extends TestCase
     public function test_it_queues_the_import_of_the_period(): void
     {
         $this->artisan('autorola:import-purchases', ['--from' => '2024-07-25', '--to' => '2026-12-10'])
-            ->expectsOutputToContain('De import van de Autorola-aankopen van 2024-07-25 tot en met 2026-12-10 is ingepland. Elke aankoop wordt 1 minuut na de vorige opgehaald.')
+            ->expectsOutputToContain('De import van de Autorola-aankopen van 2024-07-25 tot en met 2026-12-10 is ingepland.')
+            ->expectsOutputToContain('Elke aankoop wordt 1 tot 3 minuten na de vorige opgehaald.')
             ->assertSuccessful();
 
         Queue::assertPushed(

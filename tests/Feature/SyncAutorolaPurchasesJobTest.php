@@ -8,6 +8,7 @@ use App\Jobs\ImportAutorolaPurchaseJob;
 use App\Jobs\SyncAutorolaPurchasesJob;
 use App\Notifications\FailureNotification;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Notification;
@@ -54,6 +55,7 @@ final class SyncAutorolaPurchasesJobTest extends TestCase
 
     public function test_it_queues_one_import_per_purchase_one_minute_apart(): void
     {
+        Config::set('services.autorola.import_delay_max_minutes', 1);
         $this->fakeAutorola();
 
         $this->app->call([new SyncAutorolaPurchasesJob('2024-07-25', '2024-07-25'), 'handle']);
@@ -66,9 +68,28 @@ final class SyncAutorolaPurchasesJobTest extends TestCase
         self::assertEquals($queuedAt->addMinute(), $imports[0]->delay);
         self::assertEquals($queuedAt->addMinutes(2), $imports[1]->delay);
         self::assertContains(
-            'Found 2 purchases traded from 2024-07-25 to 2024-07-25; queued 2 imports, one every 1 minute(s), the last at 2026-12-10 05:02 UTC.',
+            'Found 2 purchases traded from 2024-07-25 to 2024-07-25; queued 2 imports, 1 to 1 minute(s) apart, the last at 2026-12-10 05:02 UTC.',
             $this->infoMessages,
         );
+    }
+
+    public function test_each_import_starts_one_to_three_minutes_after_the_previous_one(): void
+    {
+        $this->fakeAutorola();
+
+        $this->app->call([new SyncAutorolaPurchasesJob('2024-07-25', '2024-07-25'), 'handle']);
+        $previousStart = CarbonImmutable::now();
+
+        $imports = Queue::pushed(ImportAutorolaPurchaseJob::class)->values();
+        self::assertCount(2, $imports);
+
+        foreach ($imports as $import) {
+            self::assertInstanceOf(CarbonImmutable::class, $import->delay);
+            $gapSeconds = $previousStart->diffInSeconds($import->delay);
+            self::assertGreaterThanOrEqual(60, $gapSeconds);
+            self::assertLessThanOrEqual(180, $gapSeconds);
+            $previousStart = $import->delay;
+        }
     }
 
     public function test_the_limit_queues_only_that_many_imports(): void

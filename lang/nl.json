@@ -59,7 +59,7 @@
     "The --from and --to options are required and must be dates in the format YYYY-MM-DD.": "De opties --from en --to zijn verplicht en moeten een datum zijn in het formaat JJJJ-MM-DD.",
     "The --from date must be on or before the --to date.": "De datum bij --from moet op of vóór de datum bij --to liggen.",
     "The --limit option must be a positive whole number.": "De optie --limit moet een positief geheel getal zijn.",
-    "The import of the Autorola purchases traded from :from to :to has been queued. Each purchase is imported :minutes minute(s) after the previous one.": "De import van de Autorola-aankopen van :from tot en met :to is ingepland. Elke aankoop wordt :minutes minuut na de vorige opgehaald.",
+    "The import of the Autorola purchases traded from :from to :to has been queued. Each purchase is imported :min to :max minutes after the previous one.": "De import van de Autorola-aankopen van :from tot en met :to is ingepland. Elke aankoop wordt :min tot :max minuten na de vorige opgehaald.",
     "The same failure is mailed at most once per :minutes minutes; later occurrences are only logged.": "Dezelfde storing wordt maximaal één keer per :minutes minuten gemaild; latere meldingen staan alleen in het log.",
     "Title": "Titel",
     "Vehicle": "Voertuig",

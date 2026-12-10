@@ -14,7 +14,8 @@ use Illuminate\Support\Facades\Config;
 
 /**
  * Reads the list of purchases of a period and queues one import per purchase. The imports are
- * spread out: each one starts the configured number of minutes after the previous one, so
+ * spread out: each one starts a random number of seconds between the configured minimum and
+ * maximum after the previous one, so they keep their order, never run at the same time and
  * Autorola only gets a few requests a minute. The whole list is read before anything is queued,
  * so a retry after a failing list page never queues a purchase twice.
  */
@@ -63,21 +64,24 @@ final class SyncAutorolaPurchasesJob implements ShouldQueue
             return;
         }
 
-        $delayMinutes = Config::integer('services.autorola.import_delay_minutes');
-        $startsAt = CarbonImmutable::now();
+        $minimumDelayMinutes = Config::integer('services.autorola.import_delay_minutes');
+        $maximumDelayMinutes = Config::integer('services.autorola.import_delay_max_minutes');
+        $importsAt = CarbonImmutable::now();
 
-        foreach ($trades as $position => $trade) {
-            ImportAutorolaPurchaseJob::dispatch($trade)->delay($startsAt->addMinutes(($position + 1) * random_int(1,3))->addSeconds(random_int(1,60)));
+        foreach ($trades as $trade) {
+            $importsAt = $importsAt->addSeconds(\random_int(($minimumDelayMinutes * 60), ($maximumDelayMinutes * 60)));
+            ImportAutorolaPurchaseJob::dispatch($trade)->delay($importsAt);
         }
 
         AutorolaLogger::info(\sprintf(
-            'Found %d purchases traded from %s to %s; queued %d imports, one every %d minute(s), the last at %s.',
+            'Found %d purchases traded from %s to %s; queued %d imports, %d to %d minute(s) apart, the last at %s.',
             \count($trades),
             $this->from,
             $this->to,
             \count($trades),
-            $delayMinutes,
-            $startsAt->addMinutes(\count($trades) * $delayMinutes)->format('Y-m-d H:i T'),
+            $minimumDelayMinutes,
+            $maximumDelayMinutes,
+            $importsAt->format('Y-m-d H:i T'),
         ));
     }
 

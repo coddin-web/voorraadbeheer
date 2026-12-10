@@ -22,7 +22,7 @@ flowchart LR
     subgraph Import["Import Autorola (elke ochtend en handmatig)"]
         W["Scheduler 06:00 Europe/Amsterdam<br/>routes/console.php"] --> N["autorola:import-purchases<br/>ImportAutorolaPurchasesCommand"]
         N --> X["SyncAutorolaPurchasesJob<br/>queue: database<br/>leest de aankopenlijst"]
-        X -->|"per aankoop, delay +1, +2, … min"| Y["ImportAutorolaPurchaseJob<br/>queue: database"]
+        X -->|"per aankoop, 1–3 min na de vorige (willekeurig)"| Y["ImportAutorolaPurchaseJob<br/>queue: database"]
         X --> O
         Y --> O["AutorolaClient<br/>sessie hergebruikt via AutorolaSessionStore<br/>alleen GET na login, ≥ 2 s tussen verzoeken, nooit tegelijk"]
         O --> P["AutorolaLogger<br/>storage/logs/autorola.log<br/>nieuw / gewijzigd (van → naar) / ongewijzigd"]
