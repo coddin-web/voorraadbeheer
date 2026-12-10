@@ -1,0 +1,51 @@
+{
+    "vehicleDescription": {
+        "sections": {
+            "basic": {
+                "make": {
+                    "value": "VOLKSWAGEN"
+                },
+                "model": {
+                    "value": "GOLF"
+                },
+                "modelYear": {
+                    "value": 2021
+                },
+                "trim": {
+                    "value": "Life"
+                },
+                "vin": {
+                    "value": "TESTVIN0000000001"
+                }
+            },
+            "condition": {
+                "mileage": {
+                    "amount": {
+                        "value": 38003
+                    },
+                    "unit": {
+                        "value": "KM"
+                    }
+                }
+            },
+            "registrationData": {
+                "registrationNumber": {
+                    "value": "XX-000-X"
+                },
+                "firstRegistration": {
+                    "date": {
+                        "day": {
+                            "value": 15
+                        },
+                        "month": {
+                            "value": 11
+                        },
+                        "year": {
+                            "value": 2020
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

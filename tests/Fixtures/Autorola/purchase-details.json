@@ -1,0 +1,18 @@
+{
+    "presentationNumber": "101",
+    "auctionId": 3000001,
+    "auctionTitle": "Test auction",
+    "location": {
+        "countryCode": "NL",
+        "country": "Netherlands",
+        "region": "Test region",
+        "zipCode": "0000"
+    },
+    "amount": "EUR 25,446",
+    "auctionCategory": "TEST",
+    "invoiceText": "",
+    "sellerType": "DEALER",
+    "acceptingClaims": false,
+    "invoices": [],
+    "documents": []
+}

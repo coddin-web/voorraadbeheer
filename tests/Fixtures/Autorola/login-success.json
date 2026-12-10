@@ -1,0 +1,7 @@
+{
+    "userId": 4242,
+    "companyId": 77,
+    "username": "test-user",
+    "permissions": [],
+    "authenticationToken": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJVc2VySWQiOjQyNDIsIm5iZiI6OTQ2Njg0ODAwLCJleHAiOjQxMDI0NDQ4MDB9.dGVzdC1zaWduYXR1cmU"
+}
