@@ -12,6 +12,8 @@ use Illuminate\Http\Client\ConnectionException;
  */
 final class AutorolaException extends \RuntimeException
 {
+    private bool $loginRejected = false;
+
     public static function missingCredentials(): self
     {
         return new self('The Autorola username or password is not configured.');
@@ -24,7 +26,30 @@ final class AutorolaException extends \RuntimeException
 
     public static function invalidCredentials(int $status): self
     {
-        return new self(\sprintf('Autorola rejected the username or password (HTTP status %d).', $status), $status);
+        $exception = new self(\sprintf('Autorola rejected the username or password (HTTP status %d).', $status), $status);
+        $exception->loginRejected = true;
+
+        return $exception;
+    }
+
+    /**
+     * After a rejected login every later attempt is refused without a request, because
+     * repeated failed logins can lock the account.
+     */
+    public static function loginPaused(string $cacheKey): self
+    {
+        $exception = new self(\sprintf(
+            'Logging in to Autorola is paused because the credentials were rejected. Fix them and run "php artisan cache:forget %s".',
+            $cacheKey,
+        ));
+        $exception->loginRejected = true;
+
+        return $exception;
+    }
+
+    public static function busy(): self
+    {
+        return new self('Another Autorola request is still running.');
     }
 
     public static function fromStatus(int $status, ?string $errorCode = null): self
@@ -51,5 +76,13 @@ final class AutorolaException extends \RuntimeException
     public static function couldNotStoreDeviceToken(): self
     {
         return new self('Could not store the Autorola device token.');
+    }
+
+    /**
+     * A rejected login is never retried, so a job that hits one fails at once.
+     */
+    public function isLoginRejected(): bool
+    {
+        return $this->loginRejected;
     }
 }

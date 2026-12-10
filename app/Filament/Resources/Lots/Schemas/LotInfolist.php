@@ -21,6 +21,9 @@ class LotInfolist
                     ->schema([
                         TextEntry::make('title')
                             ->label(__('Title')),
+                        TextEntry::make('subtitle')
+                            ->label(__('Subtitle'))
+                            ->placeholder('-'),
                         TextEntry::make('make')
                             ->label(__('Make'))
                             ->placeholder('-'),
@@ -59,6 +62,10 @@ class LotInfolist
                             ->placeholder('-'),
                         TextEntry::make('closes_at')
                             ->label(__('Closes at'))
+                            ->dateTime()
+                            ->placeholder('-'),
+                        TextEntry::make('synced_at')
+                            ->label(__('Last synced at'))
                             ->dateTime()
                             ->placeholder('-'),
                         TextEntry::make('created_at')

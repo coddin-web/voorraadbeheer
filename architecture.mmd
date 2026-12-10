@@ -19,13 +19,21 @@ flowchart LR
         K -->|"FUELWATCH_DRIVER=http"| M["FuelWatchClient<br/>HTTP"]
     end
 
-    subgraph Import["Import (handmatig)"]
-        N["autorola:import-purchases<br/>ImportAutorolaPurchasesCommand"] --> O["AutorolaClient<br/>login, tradeservice, vehicledescription<br/>alleen GET na login, ≥ 2 s tussen verzoeken"]
-        O --> P["AutorolaLogger<br/>storage/logs/autorola.log"]
-        O -->|PurchasedLotData| Q[SavePurchasedLot]
+    subgraph Import["Import Autorola (elke ochtend en handmatig)"]
+        W["Scheduler 06:00 Europe/Amsterdam<br/>routes/console.php"] --> N["autorola:import-purchases<br/>ImportAutorolaPurchasesCommand"]
+        N --> X["SyncAutorolaPurchasesJob<br/>queue: database<br/>leest de aankopenlijst"]
+        X -->|"per aankoop, delay +1, +2, … min"| Y["ImportAutorolaPurchaseJob<br/>queue: database"]
+        X --> O
+        Y --> O["AutorolaClient<br/>sessie hergebruikt via AutorolaSessionStore<br/>alleen GET na login, ≥ 2 s tussen verzoeken, nooit tegelijk"]
+        O --> P["AutorolaLogger<br/>storage/logs/autorola.log<br/>nieuw / gewijzigd (van → naar) / ongewijzigd"]
+        P -->|"error()"| F1["FailureNotifier<br/>dezelfde storing max. 1× per uur"]
+        F1 --> F2["FailureNotification<br/>statuscode + inhoud exceptie"]
+        F2 -->|"kanalen uit config/notifications.php"| F3["mail<br/>(later bijv. Slack / Teams)"]
+        Y -->|PurchasedLotData| Q[SavePurchasedLot]
+        Y --> P
         Q --> V["NormalizeMake<br/>VW → Volkswagen"]
         Q --> R[ExchangeRateProviderInterface]
-        R --> S["FreeCurrencyClient<br/>HTTP, dagkoers van de tradedatum"]
-        Q -->|"updateOrCreate op platform + external_id"| T[Lot]
+        R --> S["FreeCurrencyClient<br/>HTTP, dagkoers van de tradedatum<br/>alleen als het kavel die koers nog niet heeft"]
+        Q -->|"platform + external_id, synced_at = nu"| T[Lot]
         Q -->|"geen koers"| U["LotLogger<br/>storage/logs/lots.log"]
     end

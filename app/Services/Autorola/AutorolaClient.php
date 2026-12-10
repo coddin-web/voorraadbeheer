@@ -11,6 +11,7 @@ use App\Services\Loggers\AutorolaLogger;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Response;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\LazyCollection;
@@ -42,20 +43,60 @@ final class AutorolaClient
 
     private const int PAGE_SIZE = 50;
 
+    private const int SESSION_REUSE_MARGIN_MINUTES = 5;
+
+    /**
+     * Only these fields of a purchases list row are needed to read the purchase later, so a
+     * queued import carries nothing else.
+     */
+    private const array TRADE_FIELDS = [
+        'enrollId',
+        'guid',
+        'carHeading',
+        'carSubHeading',
+        'date',
+    ];
+
     public function __construct(
         private readonly AutorolaWriteGuard $writeGuard,
         private readonly AutorolaRequestThrottle $throttle,
         private readonly AutorolaDeviceFingerprint $deviceFingerprint,
+        private readonly AutorolaSessionStore $sessionStore,
     ) {
     }
 
     /**
-     * A rejected login is not retried, because repeated failed logins can lock the account.
+     * Returns the stored session while it stays valid for a few more minutes, and logs in
+     * otherwise. Jobs that run one after another therefore share one login.
+     *
+     * @throws AutorolaException
+     */
+    public function session(): AutorolaSessionData
+    {
+        $session = $this->sessionStore->get();
+
+        if ($session !== null && $session->expiresAt->isAfter(CarbonImmutable::now()->addMinutes(self::SESSION_REUSE_MARGIN_MINUTES))) {
+            return $session;
+        }
+
+        $session = $this->login();
+        $this->sessionStore->put($session);
+
+        return $session;
+    }
+
+    /**
+     * A rejected login is not retried, because repeated failed logins can lock the account: it
+     * pauses every later login until someone clears it.
      *
      * @throws AutorolaException
      */
     public function login(): AutorolaSessionData
     {
+        if ($this->sessionStore->isLoginRejected()) {
+            throw AutorolaException::loginPaused(AutorolaSessionStore::LOGIN_REJECTED_KEY);
+        }
+
         $username = Config::string('services.autorola.username');
         $password = Config::string('services.autorola.password');
 
@@ -79,6 +120,8 @@ final class AutorolaClient
         );
 
         if (\in_array($response->status(), [401, 403], true)) {
+            $this->sessionStore->markLoginRejected();
+
             throw AutorolaException::invalidCredentials($response->status());
         }
 
@@ -107,28 +150,99 @@ final class AutorolaClient
     }
 
     /**
-     * Reads the purchases traded between both dates, newest first, the way the purchases page
-     * lists them. The collection is lazy: a purchase's details are only requested when the
-     * collection reaches it, so taking one purchase sends the requests for one vehicle only.
+     * Reads the list of purchases traded between both dates, newest first, the way the purchases
+     * page lists them. Only the list is requested; each row holds what purchase() needs later.
      *
-     * @return LazyCollection<int, PurchasedLotData>
+     * @return LazyCollection<int, array<string, mixed>>
      */
-    public function purchases(AutorolaSessionData $session, CarbonImmutable $from, CarbonImmutable $to): LazyCollection
+    public function purchaseList(AutorolaSessionData $session, CarbonImmutable $from, CarbonImmutable $to): LazyCollection
     {
         return LazyCollection::make(function () use ($session, $from, $to): \Generator {
-            $tradeToken = $this->token($this->send('GET', $this->apiUrl(), self::TRADE_SERVICE_TOKEN_PATH, $session->token));
+            $tradeToken = $this->tradeServiceToken($session);
             $offset = 0;
 
             do {
                 $page = $this->purchasesPage($tradeToken, $from, $to, $offset);
 
                 foreach ($page['trades'] as $trade) {
-                    yield $this->purchasedLot($tradeToken, $trade);
+                    $this->assertTradeIdentifiers($trade);
+
+                    yield Arr::only($trade, self::TRADE_FIELDS);
                 }
 
                 $offset += self::PAGE_SIZE;
             } while ($page['trades'] !== [] && $offset < $page['count']);
         });
+    }
+
+    /**
+     * Requests what the web app requests when a purchase is opened: the trade details for the
+     * price, and the vehicle presentation with its own token. Invoices, documents and contact
+     * details in the trade details are ignored.
+     *
+     * @param array<mixed> $trade a row from purchaseList()
+     *
+     * @throws AutorolaException
+     */
+    public function purchase(AutorolaSessionData $session, array $trade): PurchasedLotData
+    {
+        [
+            $enrollId,
+            $guid,
+        ] = $this->assertTradeIdentifiers($trade);
+
+        $tradeToken = $this->tradeServiceToken($session);
+        $localeQuery = ['query' => ['locale' => $this->locale()]];
+        $details = $this->jsonBody($this->send('GET', $this->tradeServiceUrl(), \sprintf(self::PURCHASE_DETAILS_PATH, $enrollId), $tradeToken, $localeQuery));
+        $vehicleToken = $this->token($this->send('GET', $this->tradeServiceUrl(), \sprintf(self::VEHICLE_DESCRIPTION_TOKEN_PATH, $enrollId), $tradeToken, $localeQuery));
+        $presentation = $this->jsonBody($this->send(
+            'GET',
+            $this->vehicleDescriptionUrl(),
+            \sprintf(self::VEHICLE_PRESENTATION_PATH, $guid, $this->locale()),
+            $vehicleToken,
+        ));
+
+        return PurchasedLotData::fromAutorolaResponse($trade, $details, $presentation);
+    }
+
+    /**
+     * A refused trade service token means the stored session is no longer accepted, so it is
+     * forgotten and the next attempt logs in again.
+     *
+     * @throws AutorolaException
+     */
+    private function tradeServiceToken(AutorolaSessionData $session): string
+    {
+        $response = $this->send('GET', $this->apiUrl(), self::TRADE_SERVICE_TOKEN_PATH, $session->token);
+
+        if (\in_array($response->status(), [401, 403], true)) {
+            $this->sessionStore->forget();
+        }
+
+        return $this->token($response);
+    }
+
+    /**
+     * The ids end up in request paths, so only plain values are accepted.
+     *
+     * @param array<mixed> $trade
+     * @return array{0: int, 1: string}
+     *
+     * @throws AutorolaException
+     */
+    private function assertTradeIdentifiers(array $trade): array
+    {
+        $enrollId = \array_key_exists('enrollId', $trade) ? $trade['enrollId'] : null;
+        $guid = \array_key_exists('guid', $trade) ? $trade['guid'] : null;
+
+        if (!\is_int($enrollId) || $enrollId <= 0 || !\is_string($guid) || \preg_match('/^[A-Za-z0-9\-]{1,64}$/', $guid) !== 1) {
+            throw AutorolaException::malformedResponse();
+        }
+
+        return [
+            $enrollId,
+            $guid,
+        ];
     }
 
     /**
@@ -173,37 +287,6 @@ final class AutorolaClient
             'count' => $count,
             'trades' => $validTrades,
         ];
-    }
-
-    /**
-     * Requests what the web app requests when a purchase is opened: the trade details for the
-     * price, and the vehicle presentation with its own token. Invoices, documents and contact
-     * details in the trade details are ignored.
-     *
-     * @param array<mixed> $trade
-     *
-     * @throws AutorolaException
-     */
-    private function purchasedLot(string $tradeToken, array $trade): PurchasedLotData
-    {
-        $enrollId = \array_key_exists('enrollId', $trade) ? $trade['enrollId'] : null;
-        $guid = \array_key_exists('guid', $trade) ? $trade['guid'] : null;
-
-        if (!\is_int($enrollId) || $enrollId <= 0 || !\is_string($guid) || \preg_match('/^[A-Za-z0-9\-]{1,64}$/', $guid) !== 1) {
-            throw AutorolaException::malformedResponse();
-        }
-
-        $localeQuery = ['query' => ['locale' => $this->locale()]];
-        $details = $this->jsonBody($this->send('GET', $this->tradeServiceUrl(), \sprintf(self::PURCHASE_DETAILS_PATH, $enrollId), $tradeToken, $localeQuery));
-        $vehicleToken = $this->token($this->send('GET', $this->tradeServiceUrl(), \sprintf(self::VEHICLE_DESCRIPTION_TOKEN_PATH, $enrollId), $tradeToken, $localeQuery));
-        $presentation = $this->jsonBody($this->send(
-            'GET',
-            $this->vehicleDescriptionUrl(),
-            \sprintf(self::VEHICLE_PRESENTATION_PATH, $guid, $this->locale()),
-            $vehicleToken,
-        ));
-
-        return PurchasedLotData::fromAutorolaResponse($trade, $details, $presentation);
     }
 
     /**
@@ -253,7 +336,6 @@ final class AutorolaClient
     private function send(string $method, string $baseUrl, string $path, ?string $bearerToken = null, array $options = []): Response
     {
         $this->writeGuard->assertAllowed($method, $path);
-        $this->throttle->wait();
 
         $request = Http::baseUrl($baseUrl)
             ->timeout(Config::integer('services.autorola.timeout'))
@@ -265,13 +347,15 @@ final class AutorolaClient
             $request->withToken($bearerToken);
         }
 
-        try {
-            $response = $request->send($method, $path, $options);
-        } catch (ConnectionException $exception) {
-            AutorolaLogger::error(\sprintf('%s %s could not connect.', $method, $path));
+        $response = $this->throttle->throttle(function () use ($request, $method, $path, $options): Response {
+            try {
+                return $request->send($method, $path, $options);
+            } catch (ConnectionException $exception) {
+                AutorolaLogger::warning(\sprintf('%s %s could not connect.', $method, $path));
 
-            throw AutorolaException::couldNotConnect($exception);
-        }
+                throw AutorolaException::couldNotConnect($exception);
+            }
+        });
 
         AutorolaLogger::info(\sprintf('%s %s answered HTTP %d.', $method, $path, $response->status()));
 

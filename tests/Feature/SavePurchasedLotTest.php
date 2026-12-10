@@ -47,7 +47,8 @@ final class SavePurchasedLotTest extends TestCase
 
         self::assertSame(AuctionPlatform::Autorola, $lot->platform);
         self::assertSame('1000001', $lot->external_id);
-        self::assertSame('VW Golf 1.5 TSI', $lot->title);
+        self::assertSame('Volkswagen GOLF', $lot->title);
+        self::assertSame('1.5 TSI 150 DSG Life, Petrol, Auto', $lot->subtitle);
         self::assertSame('Volkswagen', $lot->make);
         self::assertSame('GOLF', $lot->model);
         self::assertSame(2021, $lot->build_year);
@@ -96,6 +97,34 @@ final class SavePurchasedLotTest extends TestCase
         self::assertSame('DKK', $lot->original_currency);
     }
 
+    public function test_every_save_records_when_the_lot_was_synced(): void
+    {
+        Http::fake();
+
+        $lot = $this->app->make(SavePurchasedLot::class)->handle($this->purchase(2_544_600, 'EUR'));
+
+        self::assertSame(CarbonImmutable::now()->format('Y-m-d H:i:s'), $lot->synced_at?->format('Y-m-d H:i:s'));
+    }
+
+    public function test_a_rate_the_lot_already_has_is_reused_without_a_request(): void
+    {
+        Http::fake();
+        Lot::factory()->create([
+            'platform' => AuctionPlatform::Autorola,
+            'external_id' => '1000001',
+            'original_currency' => 'DKK',
+            'exchange_rate' => '7.46250000',
+            'exchange_rate_date' => '2024-07-25',
+        ]);
+
+        $lot = $this->app->make(SavePurchasedLot::class)->handle($this->purchase(18_950_000, 'DKK'));
+
+        self::assertSame(2_539_363, $lot->purchase_price_cents);
+        self::assertSame('7.46250000', $lot->exchange_rate);
+        self::assertSame(1, Lot::query()->count());
+        Http::assertNothingSent();
+    }
+
     public function test_saving_the_same_purchase_again_updates_the_lot(): void
     {
         Http::fake();
@@ -121,14 +150,29 @@ final class SavePurchasedLotTest extends TestCase
         Http::assertNothingSent();
     }
 
-    private function purchase(?int $originalPriceCents, ?string $originalCurrency): PurchasedLotData
+    public function test_without_a_make_or_model_the_title_is_the_heading_of_the_platform(): void
     {
+        Http::fake();
+
+        $lot = $this->app->make(SavePurchasedLot::class)->handle($this->purchase(2_544_600, 'EUR', model: null));
+
+        self::assertSame('VW Golf', $lot->title);
+        self::assertSame('Volkswagen', $lot->make);
+    }
+
+    private function purchase(
+        ?int $originalPriceCents,
+        ?string $originalCurrency,
+        ?string $make = 'VOLKSWAGEN',
+        ?string $model = 'GOLF',
+    ): PurchasedLotData {
         return new PurchasedLotData(
             platform: AuctionPlatform::Autorola,
             externalId: '1000001',
-            title: 'VW Golf 1.5 TSI',
-            make: 'VOLKSWAGEN',
-            model: 'GOLF',
+            title: 'VW Golf',
+            subtitle: '1.5 TSI 150 DSG Life, Petrol, Auto',
+            make: $make,
+            model: $model,
             buildYear: 2021,
             mileageKm: 38_003,
             originalPriceCents: $originalPriceCents,

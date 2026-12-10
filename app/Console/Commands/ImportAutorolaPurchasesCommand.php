@@ -4,11 +4,10 @@ declare(strict_types=1);
 
 namespace App\Console\Commands;
 
-use App\Services\Autorola\AutorolaClient;
-use App\Services\Autorola\Exceptions\AutorolaException;
-use App\Services\Lots\SavePurchasedLot;
+use App\Jobs\SyncAutorolaPurchasesJob;
 use Carbon\CarbonImmutable;
 use Illuminate\Console\Command;
+use Illuminate\Support\Facades\Config;
 
 final class ImportAutorolaPurchasesCommand extends Command
 {
@@ -23,13 +22,13 @@ final class ImportAutorolaPurchasesCommand extends Command
     /**
      * @var string
      */
-    protected $description = 'Import the vehicles Cars24 bought on Autorola as lots';
+    protected $description = 'Queue the import of the vehicles Cars24 bought on Autorola as lots';
 
     /**
-     * The period is always explicit, so a run never reads the whole history by accident. Lots
-     * stored before a failure stay stored; running the same period again continues safely.
+     * The period is always explicit, so a run never reads the whole history by accident. The
+     * import itself runs in the queue; importing the same period again only updates the lots.
      */
-    public function handle(AutorolaClient $client, SavePurchasedLot $savePurchasedLot): int
+    public function handle(): int
     {
         $from = $this->dateOption('from');
         $to = $this->dateOption('to');
@@ -53,34 +52,16 @@ final class ImportAutorolaPurchasesCommand extends Command
             return self::FAILURE;
         }
 
-        $savedCount = 0;
+        SyncAutorolaPurchasesJob::dispatch($from->format('Y-m-d'), $to->format('Y-m-d'), $limit);
 
-        try {
-            $purchases = $client->purchases($client->login(), $from, $to);
-
-            foreach ($limit === null ? $purchases : $purchases->take($limit) as $purchase) {
-                $lot = $savePurchasedLot->handle($purchase);
-                $savedCount++;
-
-                $this->line(__('Saved lot :id: :title', ['id' => (string) $lot->id, 'title' => $lot->title]));
-
-                if ($lot->original_currency !== null && $lot->purchase_price_cents === null) {
-                    $this->warn(__('No exchange rate found for :currency, so the price in euros is empty for now.', ['currency' => $lot->original_currency]));
-                }
-            }
-        } catch (AutorolaException $exception) {
-            $this->error(__(
-                'Importing purchases from Autorola failed after :count lots: :reason',
-                [
-                    'count' => (string) $savedCount,
-                    'reason' => $exception->getMessage(),
-                ],
-            ));
-
-            return self::FAILURE;
-        }
-
-        $this->info(__(':count lots saved.', ['count' => (string) $savedCount]));
+        $this->info(__(
+            'The import of the Autorola purchases traded from :from to :to has been queued. Each purchase is imported :minutes minute(s) after the previous one.',
+            [
+                'from' => $from->format('Y-m-d'),
+                'to' => $to->format('Y-m-d'),
+                'minutes' => (string) Config::integer('services.autorola.import_delay_minutes'),
+            ],
+        ));
 
         return self::SUCCESS;
     }

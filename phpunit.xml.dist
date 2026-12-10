@@ -53,5 +53,7 @@
         <!-- A fake exchange rate host and a dummy key, so no test can use the real quota. -->
         <env name="FREECURRENCY_BASE_URL" value="https://freecurrency.test/v1"/>
         <env name="FREECURRENCY_API_KEY" value="test-api-key"/>
+        <!-- Failure notifications go to a fake address; tests fake the notification dispatcher. -->
+        <env name="FAILURE_NOTIFICATION_MAIL" value="failures@voorraadbeheer.test"/>
     </php>
 </phpunit>

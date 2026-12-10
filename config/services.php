@@ -38,6 +38,8 @@ return [
         'trade_service_url' => env('AUTOROLA_TRADE_SERVICE_URL', 'https://tradeservice.autorola.com'),
         'vehicle_description_url' => env('AUTOROLA_VEHICLE_DESCRIPTION_URL', 'https://vehicledescription.autorola.com'),
         'locale' => env('AUTOROLA_LOCALE', 'en_GB_d3'),
+        'history_start' => env('AUTOROLA_HISTORY_START', '2024-07-25'),
+        'import_delay_minutes' => (int) env('AUTOROLA_IMPORT_DELAY_MINUTES', 1),
         'app_host' => env('AUTOROLA_APP_HOST', 'www.autorola.nl'),
         'username' => env('AUTOROLA_USERNAME', ''),
         'password' => env('AUTOROLA_PASSWORD', ''),

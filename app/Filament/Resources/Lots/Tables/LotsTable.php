@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Filament\Resources\Lots\Tables;
 
+use App\Models\Lot;
 use Filament\Actions\ViewAction;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
@@ -17,7 +18,9 @@ class LotsTable
             ->columns([
                 TextColumn::make('title')
                     ->label(__('Title'))
-                    ->searchable(),
+                    ->description(fn (Lot $record): ?string => $record->subtitle)
+                    ->wrap()
+                    ->searchable(['title', 'subtitle']),
                 TextColumn::make('make')
                     ->label(__('Make'))
                     ->searchable(),
@@ -43,6 +46,11 @@ class LotsTable
                 TextColumn::make('closes_at')
                     ->label(__('Closes at'))
                     ->dateTime()
+                    ->sortable(),
+                TextColumn::make('synced_at')
+                    ->label(__('Last synced at'))
+                    ->dateTime()
+                    ->placeholder('-')
                     ->sortable(),
                 TextColumn::make('created_at')
                     ->label(__('Created at'))

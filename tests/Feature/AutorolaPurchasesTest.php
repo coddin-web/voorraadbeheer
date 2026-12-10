@@ -7,6 +7,7 @@ namespace Tests\Feature;
 use App\Data\AutorolaSessionData;
 use App\Data\PurchasedLotData;
 use App\Services\Autorola\AutorolaClient;
+use App\Services\Autorola\AutorolaSessionStore;
 use App\Services\Autorola\Exceptions\AutorolaException;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Client\Request;
@@ -40,15 +41,18 @@ final class AutorolaPurchasesTest extends TestCase
         Config::set('logging.channels.autorola', Config::array('logging.channels.null'));
     }
 
-    public function test_it_reads_one_purchase_through_the_same_requests_as_the_web_app(): void
+    public function test_the_purchase_list_only_reads_the_list_and_keeps_what_an_import_needs(): void
     {
-        $this->fakePurchases([$this->fixture('purchases-page.json')]);
+        $this->fakeAutorola([$this->fixture('purchases-page.json')]);
 
-        $purchases = $this->purchases()->take(1)->all();
+        $trades = $this->purchaseList()->all();
 
-        self::assertCount(1, $purchases);
-        self::assertSame('1000001', $purchases[0]->externalId);
-        Http::assertSentCount(5);
+        self::assertCount(2, $trades);
+        $keys = \array_keys($trades[0]);
+        \sort($keys);
+        self::assertSame(['carHeading', 'carSubHeading', 'date', 'enrollId', 'guid'], $keys);
+        self::assertSame(1_000_001, $trades[0]['enrollId']);
+        Http::assertSentCount(2);
         Http::assertSentInOrder([
             fn (Request $request): bool => $request->method() === 'GET'
                 && $request->url() === self::TRADE_SERVICE_TOKEN_URL
@@ -65,6 +69,73 @@ final class AutorolaPurchasesTest extends TestCase
                 ])
                 && $request->hasHeader('Authorization', 'Bearer test-trade-service-token')
                 && $request->hasHeader('X-Autorola-App-Host', 'www.autorola.nl'),
+        ]);
+    }
+
+    public function test_nothing_is_requested_until_the_list_is_read(): void
+    {
+        Http::fake();
+
+        $this->purchaseList();
+
+        Http::assertNothingSent();
+    }
+
+    public function test_it_pages_through_the_purchases(): void
+    {
+        $page = $this->fixture('purchases-page.json');
+        self::assertIsArray($page['trades']);
+        $this->fakeAutorola([
+            ['count' => 51, 'trades' => [$page['trades'][0]]],
+            ['count' => 51, 'trades' => [$page['trades'][1]]],
+        ]);
+
+        $enrollIds = $this->purchaseList()->map(fn (array $trade): mixed => $trade['enrollId'])->all();
+
+        self::assertSame([1_000_001, 1_000_002], $enrollIds);
+        $offsets = Http::recorded(fn (Request $request): bool => \str_contains($request->url(), 'purchases?'))
+            ->map(fn (array $exchange): mixed => $exchange[0]['offset'])
+            ->values()
+            ->all();
+        self::assertSame([0, 50], $offsets);
+    }
+
+    public function test_an_unreadable_purchases_list_throws_an_exception(): void
+    {
+        $this->fakeAutorola([['trades' => 'none']]);
+
+        $this->expectException(AutorolaException::class);
+        $this->expectExceptionMessage('Autorola returned a response that could not be read.');
+
+        $this->purchaseList()->all();
+    }
+
+    public function test_an_id_that_does_not_fit_in_a_path_is_rejected_in_the_list(): void
+    {
+        $page = $this->fixture('purchases-page.json');
+        self::assertIsArray($page['trades']);
+        self::assertIsArray($page['trades'][0]);
+        $page['trades'][0]['guid'] = '../../rest/users';
+        $this->fakeAutorola([$page]);
+
+        $this->expectException(AutorolaException::class);
+        $this->expectExceptionMessage('Autorola returned a response that could not be read.');
+
+        $this->purchaseList()->all();
+    }
+
+    public function test_it_reads_one_purchase_through_the_same_requests_as_the_web_app(): void
+    {
+        $this->fakeAutorola([]);
+
+        $purchase = $this->app->make(AutorolaClient::class)->purchase($this->autorolaSession(), $this->trade());
+
+        self::assertSame('1000001', $purchase->externalId);
+        self::assertSame('VOLKSWAGEN', $purchase->make);
+        Http::assertSentCount(4);
+        Http::assertSentInOrder([
+            fn (Request $request): bool => $request->url() === self::TRADE_SERVICE_TOKEN_URL
+                && $request->hasHeader('Authorization', 'Bearer test-session-token'),
             fn (Request $request): bool => $request->method() === 'GET'
                 && $request->url() === 'https://autorola-trades.test/api/v1/trades/purchases/auction/1000001?locale=en_GB_d3'
                 && $request->hasHeader('Authorization', 'Bearer test-trade-service-token'),
@@ -78,97 +149,72 @@ final class AutorolaPurchasesTest extends TestCase
         ]);
     }
 
-    public function test_nothing_is_requested_until_the_purchases_are_read(): void
-    {
-        Http::fake();
-
-        $this->purchases();
-
-        Http::assertNothingSent();
-    }
-
-    public function test_it_pages_through_the_purchases(): void
-    {
-        $page = $this->fixture('purchases-page.json');
-        self::assertIsArray($page['trades']);
-        $this->fakePurchases([
-            ['count' => 51, 'trades' => [$page['trades'][0]]],
-            ['count' => 51, 'trades' => [$page['trades'][1]]],
-        ]);
-
-        $externalIds = $this->purchases()->map(fn (PurchasedLotData $purchase): string => $purchase->externalId)->all();
-
-        self::assertSame(['1000001', '1000002'], $externalIds);
-        $offsets = Http::recorded(fn (Request $request): bool => \str_contains($request->url(), 'purchases?'))
-            ->map(fn (array $exchange): mixed => $exchange[0]['offset'])
-            ->values()
-            ->all();
-        self::assertSame([0, 50], $offsets);
-    }
-
-    public function test_an_unreadable_purchases_list_throws_an_exception(): void
-    {
-        $this->fakePurchases([['trades' => 'none']]);
-
-        $this->expectException(AutorolaException::class);
-        $this->expectExceptionMessage('Autorola returned a response that could not be read.');
-
-        $this->purchases()->all();
-    }
-
     public function test_an_error_status_while_reading_a_vehicle_throws_an_exception(): void
     {
         Http::fake([
             self::TRADE_SERVICE_TOKEN_URL => Http::response($this->fixture('trade-service-jwt.json')),
             self::DETAILS_URL => Http::response($this->fixture('purchase-details.json')),
             self::VEHICLE_TOKEN_URL => Http::response($this->fixture('vehicle-description-jwt.json')),
-            self::PURCHASES_URL => Http::response($this->fixture('purchases-page.json')),
             self::PRESENTATION_URL => Http::response(status: 500),
         ]);
 
         $this->expectException(AutorolaException::class);
         $this->expectExceptionMessage('Autorola responded with HTTP status 500.');
 
-        $this->purchases()->all();
+        $this->app->make(AutorolaClient::class)->purchase($this->autorolaSession(), $this->trade());
     }
 
-    public function test_an_id_that_does_not_fit_in_a_path_is_never_requested(): void
+    public function test_a_refused_trade_service_token_forgets_the_stored_session(): void
     {
-        $page = $this->fixture('purchases-page.json');
-        self::assertIsArray($page['trades']);
-        self::assertIsArray($page['trades'][0]);
-        $page['trades'][0]['guid'] = '../../rest/users';
-        $this->fakePurchases([$page]);
+        Http::fake([self::TRADE_SERVICE_TOKEN_URL => Http::response(status: 401)]);
+        $sessionStore = $this->app->make(AutorolaSessionStore::class);
+        $sessionStore->put($this->autorolaSession());
 
         try {
-            $this->purchases()->all();
-            self::fail('The purchase should have been rejected.');
+            $this->app->make(AutorolaClient::class)->purchase($this->autorolaSession(), $this->trade());
+            self::fail('The purchase should not have been read.');
         } catch (AutorolaException $exception) {
-            self::assertSame('Autorola returned a response that could not be read.', $exception->getMessage());
+            self::assertSame('Autorola responded with HTTP status 401.', $exception->getMessage());
         }
 
-        Http::assertSentCount(2);
+        self::assertNull($sessionStore->get());
     }
 
     /**
-     * @return LazyCollection<int, PurchasedLotData>
+     * @return LazyCollection<int, array<string, mixed>>
      */
-    private function purchases(): LazyCollection
+    private function purchaseList(): LazyCollection
     {
-        $session = new AutorolaSessionData(
+        $day = CarbonImmutable::parse('2024-07-25');
+
+        return $this->app->make(AutorolaClient::class)->purchaseList($this->autorolaSession(), $day, $day);
+    }
+
+    private function autorolaSession(): AutorolaSessionData
+    {
+        return new AutorolaSessionData(
             userId: 4242,
             token: 'test-session-token',
             expiresAt: CarbonImmutable::parse('2100-01-01'),
         );
-        $day = CarbonImmutable::parse('2024-07-25');
+    }
 
-        return $this->app->make(AutorolaClient::class)->purchases($session, $day, $day);
+    /**
+     * @return array<mixed>
+     */
+    private function trade(): array
+    {
+        $trades = $this->fixture('purchases-page.json')['trades'];
+        self::assertIsArray($trades);
+        self::assertIsArray($trades[0]);
+
+        return $trades[0];
     }
 
     /**
      * @param list<array<mixed>> $pages
      */
-    private function fakePurchases(array $pages): void
+    private function fakeAutorola(array $pages): void
     {
         $sequence = Http::sequence();
 

@@ -37,6 +37,7 @@ final class PurchasedLotData extends Data
         public readonly AuctionPlatform $platform,
         public readonly string $externalId,
         public readonly string $title,
+        public readonly ?string $subtitle,
         public readonly ?string $make,
         public readonly ?string $model,
         public readonly ?int $buildYear,
@@ -49,7 +50,9 @@ final class PurchasedLotData extends Data
     }
 
     /**
-     * Combines a row of the purchases list, its trade details and its vehicle presentation.
+     * Combines a row of the purchases list, its trade details and its vehicle presentation. The
+     * title is the heading of the purchase, such as "VW Golf", and the subtitle the line below it,
+     * with the engine, fuel and gearbox.
      * Without an id, title or readable trade date the purchase cannot be stored, so that is an
      * error; a missing vehicle detail only leaves that field empty. Not every presentation has a
      * model year, so the build year falls back to the year of first registration.
@@ -85,12 +88,12 @@ final class PurchasedLotData extends Data
             $originalPriceCents,
             $originalCurrency,
         ] = self::autorolaAmount(Arr::get($details, 'amount'));
-        $title = \is_string($subHeading) && \trim($subHeading) !== '' ? \trim($heading) . ' ' . \trim($subHeading) : \trim($heading);
 
         return new self(
             platform: AuctionPlatform::Autorola,
             externalId: (string) $enrollId,
-            title: $title,
+            title: \trim($heading),
+            subtitle: self::stringOrNull($subHeading),
             make: self::stringOrNull(Arr::get($presentation, self::AUTOROLA_BASIC_SECTION . 'make.value')),
             model: self::stringOrNull(Arr::get($presentation, self::AUTOROLA_BASIC_SECTION . 'model.value')),
             buildYear: self::intOrNull(Arr::get($presentation, self::AUTOROLA_BASIC_SECTION . 'modelYear.value'))

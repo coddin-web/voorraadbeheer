@@ -25,7 +25,8 @@ final class PurchasedLotDataTest extends TestCase
 
         self::assertSame(AuctionPlatform::Autorola, $purchase->platform);
         self::assertSame('1000001', $purchase->externalId);
-        self::assertSame('VW Golf 1.5 TSI 150 DSG Life, Petrol, Auto', $purchase->title);
+        self::assertSame('VW Golf', $purchase->title);
+        self::assertSame('1.5 TSI 150 DSG Life, Petrol, Auto', $purchase->subtitle);
         self::assertSame('VOLKSWAGEN', $purchase->make);
         self::assertSame('GOLF', $purchase->model);
         self::assertSame(2021, $purchase->buildYear);

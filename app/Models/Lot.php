@@ -15,6 +15,7 @@ use Illuminate\Database\Eloquent\Model;
  * @property AuctionPlatform|null $platform
  * @property string|null $external_id
  * @property string $title
+ * @property string|null $subtitle
  * @property string|null $make
  * @property string|null $model
  * @property int|null $build_year
@@ -26,6 +27,7 @@ use Illuminate\Database\Eloquent\Model;
  * @property string|null $exchange_rate
  * @property CarbonImmutable|null $exchange_rate_date
  * @property CarbonImmutable|null $closes_at
+ * @property CarbonImmutable|null $synced_at
  * @property CarbonImmutable|null $created_at
  * @property CarbonImmutable|null $updated_at
  */
@@ -41,6 +43,7 @@ final class Lot extends Model
         'platform',
         'external_id',
         'title',
+        'subtitle',
         'make',
         'model',
         'build_year',
@@ -52,6 +55,7 @@ final class Lot extends Model
         'exchange_rate',
         'exchange_rate_date',
         'closes_at',
+        'synced_at',
     ];
 
     /**
@@ -69,6 +73,7 @@ final class Lot extends Model
             'exchange_rate' => 'decimal:8',
             'exchange_rate_date' => 'immutable_date',
             'closes_at' => 'immutable_datetime',
+            'synced_at' => 'immutable_datetime',
         ];
     }
 }

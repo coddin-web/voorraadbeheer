@@ -34,7 +34,8 @@ final class LotFactory extends Factory
         $buildYear = fake()->numberBetween(2014, 2024);
 
         return [
-            'title' => \sprintf('%s %s %d', $make, $model, $buildYear),
+            'title' => \sprintf('%s %s', $make, $model),
+            'subtitle' => fake()->randomElement(['1.5 TSI, Petrol, Auto', '2.0 TDI, Diesel, Manual', 'Electric, Auto']),
             'make' => $make,
             'model' => $model,
             'build_year' => $buildYear,

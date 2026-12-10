@@ -42,14 +42,19 @@ final class LotResourceTest extends TestCase
 
     public function test_a_lot_shows_in_the_list_and_on_the_view_page(): void
     {
-        $lot = Lot::factory()->create(['title' => 'Kia Ceed 2019']);
+        $lot = Lot::factory()->create(['title' => 'Kia Ceed', 'subtitle' => '1.6 GDi, Petrol, Manual']);
 
         Livewire::test(ListLots::class)
+            ->assertCanSeeTableRecords([$lot])
+            ->assertSee('1.6 GDi, Petrol, Manual')
+            ->searchTable('GDi')
             ->assertCanSeeTableRecords([$lot]);
 
         $this->get(LotResource::getUrl('view', ['record' => $lot]))
             ->assertOk()
-            ->assertSee('Kia Ceed 2019');
+            ->assertSee('Kia Ceed')
+            ->assertSee('Subtitel')
+            ->assertSee('1.6 GDi, Petrol, Manual');
     }
 
     public function test_the_view_page_shows_the_purchase_price(): void
@@ -70,6 +75,7 @@ final class LotResourceTest extends TestCase
             'original_currency' => 'DKK',
             'exchange_rate' => '7.46250000',
             'exchange_rate_date' => '2024-07-25',
+            'synced_at' => '2026-12-10 05:01:00',
         ]);
 
         $this->get(LotResource::getUrl('view', ['record' => $lot]))
@@ -78,7 +84,8 @@ final class LotResourceTest extends TestCase
             ->assertSee('189.500')
             ->assertSee('Wisselkoers')
             ->assertSee('7,4625')
-            ->assertSee('Koersdatum');
+            ->assertSee('Koersdatum')
+            ->assertSee('Laatst gesynchroniseerd');
     }
 
     public function test_lots_cannot_be_created_or_edited(): void
