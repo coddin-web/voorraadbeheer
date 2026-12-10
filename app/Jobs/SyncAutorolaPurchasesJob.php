@@ -67,7 +67,7 @@ final class SyncAutorolaPurchasesJob implements ShouldQueue
         $startsAt = CarbonImmutable::now();
 
         foreach ($trades as $position => $trade) {
-            ImportAutorolaPurchaseJob::dispatch($trade)->delay($startsAt->addMinutes(($position + 1) * $delayMinutes));
+            ImportAutorolaPurchaseJob::dispatch($trade)->delay($startsAt->addMinutes(($position + 1) * random_int(1,3))->addSeconds(random_int(1,60)));
         }
 
         AutorolaLogger::info(\sprintf(
