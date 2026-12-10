@@ -17,6 +17,7 @@ use Illuminate\Database\Eloquent\Model;
  * @property int|null $build_year
  * @property int|null $mileage_km
  * @property int|null $starting_price_cents
+ * @property int|null $purchase_price_cents
  * @property CarbonImmutable|null $closes_at
  * @property CarbonImmutable|null $created_at
  * @property CarbonImmutable|null $updated_at
@@ -36,6 +37,7 @@ final class Lot extends Model
         'build_year',
         'mileage_km',
         'starting_price_cents',
+        'purchase_price_cents',
         'closes_at',
     ];
 
@@ -48,6 +50,7 @@ final class Lot extends Model
             'build_year' => 'integer',
             'mileage_km' => 'integer',
             'starting_price_cents' => 'integer',
+            'purchase_price_cents' => 'integer',
             'closes_at' => 'immutable_datetime',
         ];
     }

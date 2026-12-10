@@ -52,6 +52,16 @@ final class LotResourceTest extends TestCase
             ->assertSee('Kia Ceed 2019');
     }
 
+    public function test_the_view_page_shows_the_purchase_price(): void
+    {
+        $lot = Lot::factory()->create(['purchase_price_cents' => 2_544_600]);
+
+        $this->get(LotResource::getUrl('view', ['record' => $lot]))
+            ->assertOk()
+            ->assertSee('Inkoopprijs')
+            ->assertSee('25.446');
+    }
+
     public function test_lots_cannot_be_created_or_edited(): void
     {
         self::assertFalse(LotResource::hasPage('create'));

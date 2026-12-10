@@ -36,6 +36,10 @@ class LotsTable
                     ->label(__('Starting price'))
                     ->money('EUR', divideBy: 100)
                     ->sortable(),
+                TextColumn::make('purchase_price_cents')
+                    ->label(__('Purchase price'))
+                    ->money('EUR', divideBy: 100)
+                    ->sortable(),
                 TextColumn::make('closes_at')
                     ->label(__('Closes at'))
                     ->dateTime()

@@ -38,6 +38,10 @@ class LotInfolist
                             ->label(__('Starting price'))
                             ->money('EUR', divideBy: 100)
                             ->placeholder('-'),
+                        TextEntry::make('purchase_price_cents')
+                            ->label(__('Purchase price'))
+                            ->money('EUR', divideBy: 100)
+                            ->placeholder('-'),
                         TextEntry::make('closes_at')
                             ->label(__('Closes at'))
                             ->dateTime()

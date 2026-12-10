@@ -40,6 +40,7 @@ final class LotFactory extends Factory
             'build_year' => $buildYear,
             'mileage_km' => fake()->numberBetween(10_000, 200_000),
             'starting_price_cents' => (fake()->numberBetween(2_000, 25_000) * 100),
+            'purchase_price_cents' => null,
             'closes_at' => now()->addDays(fake()->numberBetween(1, 14)),
         ];
     }
