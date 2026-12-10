@@ -11,8 +11,7 @@
 
 # Productie- / uitrolinstructies
 - Zorgen dat er een cron draait voor de Laravel Scheduler.
-- - Een nieuwe queue worker per platform met 1 proces. Kan verhoogd worden in de toekomst.
-- -
+- - Een nieuwe queue worker per auto platform met 1 proces. Kan verhoogd worden in de toekomst.
 
 # Afwijkingen/verbeteringen t.o.v. de opdracht
 - De startprijs van de veiling is niet op te halen op de Purchases-pagina. Dit heb ik onderzocht via de Playwright MCP en de pagina's laten crawlen met regels over wat hij wel en niet mag inzien (geen facturen, verkoopcontracten etc., alleen de Purchases-pagina).
@@ -21,7 +20,6 @@
 - - Ten behoeve van datanormalisatie heb ik ervoor gekozen om alles vanuit de bronvaluta om te rekenen naar euro's.
 - - Claude laten onderzoeken welke merken en afkortingen veel voorkomen.
 - - - Zo kunnen we in de toekomst makkelijk nieuwe platformen importeren en alles normaliseren naar dezelfde invoerdata.
-- - - Committen en pushen naar de feature branch is niet mogelijk: 403 unauthorized.
 - Random Delay van dispatchen van de jobs om eventuele WAF zoals Cloudflare te omzeilen. (Wou Claude niet aan mee werken overigens, iets met policy)
 - - Willekeurige minuut beginnend vanaf 1 tot 3 min met een willekeurig seconden
 
